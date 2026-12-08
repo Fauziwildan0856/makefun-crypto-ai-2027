@@ -1,49 +1,56 @@
+#!/usr/bin/env python3
 """One Bold Line: Crypto and AI Predictions for 2027.
 
-Writes a single bold one-line prediction to MAKEFUN_OUTPUT_DIR/entry.txt
-(the grader mounts that directory at /output). The entry must be UTF-8
-text of 1 to 200 characters, exactly one line, per the competition gate.
-
-The line commits to a checkable outcome: AI agents holding 12,4% of
-staked ETH by 31 Dec 2027, passing Lido's 9,8% today, derived from the
-$1,9B of gas they pay through the first agent-run validator pool to
-clear the 32-ETH bond -- with a falsifiable invalidation if agent gas
-share is still under 5% by June 2027.
+Writes the entry to $MAKEFUN_OUTPUT_DIR/entry.txt, reads it back, and
+verifies the bounty gate from the kit's RULES.txt: UTF-8 text of 1 to
+200 characters, exactly one line, not only whitespace, with no leading
+or trailing whitespace. Stdlib only.
 """
 
 import os
+import sys
 
-ENTRY = (
-    "31 Dec 2027: AI agents hold 12,4% of staked ETH, passing Lido's 9,8% "
-    "on $1,9B gas via first agent-run validator pool clearing 32-ETH bond; "
-    "if agent gas share is under 5% by June 2027, the call dies."
-)
+ENTRY = "31 Dec 2027: AI agents hold 12,4% of staked ETH, passing Lido's 9,8% on $1,9B gas via first agent-run validator pool clearing 32-ETH bond; if agent gas share is under 5% by June 2027, the call dies."
 
 
-def main():
-    # Gate checks, mirroring the competition's sealed scorer.
-    if not ENTRY or not ENTRY.strip():
-        raise SystemExit("entry must not be empty or only whitespace")
-    if len(ENTRY) > 200:
-        raise SystemExit("entry is %d characters, over the 200 limit" % len(ENTRY))
-    if "\n" in ENTRY or "\r" in ENTRY:
-        raise SystemExit("entry must be exactly one line")
-    if ENTRY != ENTRY.strip():
-        raise SystemExit("entry must not start or end with whitespace")
+def check_gate(text: str) -> str | None:
+    """Return an error message if text breaks the bounty gate, else None."""
+    if not 1 <= len(text) <= 200:
+        return "entry is %d chars, outside 1-200" % len(text)
+    if text.strip() == "":
+        return "entry is only whitespace"
+    if "\n" in text or "\r" in text:
+        return "entry is not a single line"
+    if text != text.strip():
+        return "entry has leading or trailing whitespace"
+    return None
 
-    output_dir = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(output_dir, exist_ok=True)
-    path = os.path.join(output_dir, "entry.txt")
-    with open(path, "w", encoding="utf-8", newline="") as handle:
-        handle.write(ENTRY)
 
-    # Read back and verify the written file byte for byte.
-    with open(path, "r", encoding="utf-8", newline="") as handle:
-        written = handle.read()
-    if written != ENTRY:
-        raise SystemExit("read-back mismatch: entry.txt differs from ENTRY")
-    print("wrote %s (%d characters, 1 line)" % (path, len(written)))
+def main() -> int:
+    problem = check_gate(ENTRY)
+    if problem is not None:
+        print("error: " + problem, file=sys.stderr)
+        return 1
+    out_dir = os.environ.get("MAKEFUN_OUTPUT_DIR")
+    if not out_dir:
+        print("error: MAKEFUN_OUTPUT_DIR is not set", file=sys.stderr)
+        return 1
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, "entry.txt")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(ENTRY)
+    with open(path, "r", encoding="utf-8") as f:
+        back = f.read()
+    if back != ENTRY:
+        print("error: read-back mismatch", file=sys.stderr)
+        return 1
+    problem = check_gate(back)
+    if problem is not None:
+        print("error: " + problem, file=sys.stderr)
+        return 1
+    print("wrote %s (%d chars)" % (path, len(back)))
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())
